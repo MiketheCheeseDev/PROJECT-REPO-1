@@ -5,7 +5,7 @@
   let { status, onRetry, onSettings }: { status: Status; onRetry: () => void; onSettings: () => void } = $props();
 
   const MESSAGES: Record<GeminiErrorKind, string> = {
-    rate_limit: 'Gemini is busy right now (rate limit). Try again in a moment.',
+    rate_limit: 'Gemini is busy right now. Try again in a moment.',
     bad_key: 'Gemini refused your API key.',
     network: 'Could not reach Gemini. Check your connection.',
     bad_response: 'Gemini answered in an unexpected way.',

@@ -5,7 +5,7 @@ import { withKey } from './helpers';
 /**
  * One real debate against Gemini, only on demand: REAL_GEMINI=1 npm run e2e -- zz-real
  * The key comes from REAL_GEMINI_KEY, or is put in by the network proxy when HTTPS_PROXY is set.
- * REAL_OUT=<file> writes the transcript and the votes there.
+ * REAL_GEMINI_MODEL picks another model. REAL_OUT=<file> writes the transcript and the votes there.
  */
 test.skip(!process.env.REAL_GEMINI, 'real Gemini only on demand');
 test.use({
@@ -41,7 +41,21 @@ async function say(page: Page, box: string, text: string) {
 }
 
 test('one real debate', async ({ page }) => {
-  await withKey(page, { apiKey: process.env.REAL_GEMINI_KEY ?? 'put-in-by-proxy' });
+  const started = new Map<string, number>();
+  page.on('request', (r) => r.url().includes('googleapis') && started.set(r.url() + r.postData()?.slice(0, 80), Date.now()));
+  page.on('requestfinished', async (r) => {
+    if (!r.url().includes('googleapis')) return;
+    const res = await r.response();
+    const task = /TASK: (\w+)/.exec(r.postData() ?? '')?.[1];
+    const ms = Date.now() - (started.get(r.url() + r.postData()?.slice(0, 80)) ?? Date.now());
+    const body = res && res.status() !== 200 ? ` ${(await res.text()).slice(0, 200)}` : '';
+    console.log(`gemini ${task}: ${res?.status()} in ${ms} ms${body}`);
+  });
+  page.on('requestfailed', (r) => r.url().includes('googleapis') && console.log(`gemini failed: ${r.failure()?.errorText}`));
+  await withKey(page, {
+    apiKey: process.env.REAL_GEMINI_KEY ?? 'put-in-by-proxy',
+    ...(process.env.REAL_GEMINI_MODEL ? { model: process.env.REAL_GEMINI_MODEL } : {}),
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Gym today?' }).click();
   await page.getByRole('button', { name: 'SKIP' }).click();

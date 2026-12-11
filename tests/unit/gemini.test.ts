@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeminiError, generateJson } from '../../src/lib/gemini';
 import type { Prompt } from '../../src/lib/debate/prompts';
 import { parseText } from '../../src/lib/debate/validate';
@@ -17,6 +17,8 @@ async function failure(fetchImpl: typeof fetch, timeoutMs?: number): Promise<Gem
   }
   throw new Error('expected a GeminiError');
 }
+
+afterEach(() => vi.useRealTimers());
 
 describe('generateJson', () => {
   it('posts the prompt with the key header and the schema', async () => {
@@ -56,8 +58,32 @@ describe('generateJson', () => {
     expect((await failure(respond(403, { error: {} }) as unknown as typeof fetch)).kind).toBe('bad_key');
   });
 
-  it('treats server errors, failed requests and timeouts as network errors', async () => {
-    expect((await failure(respond(500, 'oops') as unknown as typeof fetch)).kind).toBe('network');
+  it('treats an overloaded or failing Gemini as busy and waits 20 seconds', async () => {
+    const overloaded = { error: { code: 503, message: 'This model is currently experiencing high demand.', status: 'UNAVAILABLE' } };
+    const err = await failure(respond(503, overloaded) as unknown as typeof fetch);
+    expect(err.kind).toBe('rate_limit');
+    expect(err.retryAfterSec).toBe(20);
+    expect((await failure(respond(500, 'oops') as unknown as typeof fetch)).kind).toBe('rate_limit');
+  });
+
+  it('waits up to 60 seconds for a slow answer (real calls took up to 26 s)', async () => {
+    vi.useFakeTimers();
+    const slow = ((_: string, init: RequestInit) =>
+      new Promise((resolve, reject) => {
+        // Like a real fetch: an abort rejects it.
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        setTimeout(() => resolve(new Response(JSON.stringify(ok({ text: 'late but fine' })), { status: 200 })), 45_000);
+      })) as unknown as typeof fetch;
+    const answer = generateJson({ apiKey: 'test-key', model: 'm1', fetchImpl: slow }, prompt, parseText);
+    const settled = answer.then(
+      (v) => v,
+      (e: unknown) => e,
+    );
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(await settled).toEqual({ text: 'late but fine' });
+  });
+
+  it('treats failed requests and timeouts as network errors', async () => {
     const rejecting = (async () => {
       throw new TypeError('offline');
     }) as unknown as typeof fetch;

@@ -1,5 +1,6 @@
 import type { Prompt } from './debate/prompts';
 
+/** rate_limit: Gemini is busy (a 429 rate limit, or a 5xx such as 503 "high demand"); the app waits and retries. */
 export type GeminiErrorKind = 'rate_limit' | 'bad_key' | 'network' | 'bad_response';
 
 export class GeminiError extends Error {
@@ -33,7 +34,7 @@ function errorFor(status: number, body: string): GeminiError {
   if (status === 401 || status === 403 || body.includes('API_KEY_INVALID')) {
     return new GeminiError('bad_key', `The API key was refused (HTTP ${status})`);
   }
-  if (status >= 500) return new GeminiError('network', `Gemini is unavailable (HTTP ${status})`);
+  if (status >= 500) return new GeminiError('rate_limit', `Gemini is busy (HTTP ${status})`, retryDelaySec(body));
   return new GeminiError('bad_response', `Gemini refused the request (HTTP ${status})`);
 }
 
@@ -44,7 +45,7 @@ export async function generateJson<T>(
   validate: (raw: unknown) => T | null,
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 30_000);
+  const timer = setTimeout(() => controller.abort(), config.timeoutMs ?? 60_000);
   const request: RequestInit = {
     method: 'POST',
     signal: controller.signal,
