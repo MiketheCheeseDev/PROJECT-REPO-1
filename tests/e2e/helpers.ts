@@ -1,0 +1,54 @@
+import type { Page, Route } from '@playwright/test';
+
+export type Task = 'questions' | 'stance' | 'reply' | 'opening' | 'judges';
+export type Failure = { status: number; retryDelay?: string; body?: unknown };
+export type Handler = (call: { system: string; user: string; count: number }) => unknown | Failure;
+
+const isFailure = (v: unknown): v is Failure =>
+  typeof v === 'object' && v !== null && 'status' in v && typeof (v as Failure).status === 'number';
+
+/** Answers Gemini calls by task (the first line of the system prompt: "TASK: <task>"). */
+export async function mockGemini(page: Page, handlers: Partial<Record<Task, Handler>>) {
+  const counts: Record<string, number> = {};
+  await page.route(
+    (url) => url.hostname === 'generativelanguage.googleapis.com',
+    async (route: Route) => {
+      const body = route.request().postDataJSON() as {
+        systemInstruction: { parts: { text: string }[] };
+        contents: { parts: { text: string }[] }[];
+      };
+      const system = body.systemInstruction.parts[0].text;
+      const user = body.contents[0].parts[0].text;
+      const task = /^TASK: (\w+)/.exec(system)?.[1] ?? 'unknown';
+      counts[task] = (counts[task] ?? 0) + 1;
+      const handler = handlers[task as Task];
+      if (!handler) return route.fulfill({ status: 500, body: `no handler for ${task}` });
+      const result = handler({ system, user, count: counts[task] });
+      if (isFailure(result)) {
+        const details = result.retryDelay
+          ? [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: result.retryDelay }]
+          : [];
+        return route.fulfill({
+          status: result.status,
+          contentType: 'application/json',
+          body: JSON.stringify(result.body ?? { error: { code: result.status, message: 'mocked', details } }),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(result) }] } }] }),
+      });
+    },
+  );
+  return counts;
+}
+
+/** Starts the app with a saved (fake) API key. */
+export async function withKey(page: Page, extra: Record<string, unknown> = {}) {
+  await page.addInitScript((stored) => {
+    if (!localStorage.getItem('verdict.settings')) {
+      localStorage.setItem('verdict.settings', JSON.stringify(stored));
+    }
+  }, { version: 1, apiKey: 'test-key', ...extra });
+}
