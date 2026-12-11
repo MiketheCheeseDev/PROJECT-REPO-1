@@ -19,5 +19,12 @@ test('screens', async ({ page }) => {
   await page.getByRole('textbox', { name: /^Your/ }).fill('I am tired, and it is raining.');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByText('Round 2 of 3').waitFor();
+  await page.waitForTimeout(400);
   await page.screenshot({ path: `${dir}/debate.png` });
+  for (const text of ['Still tired.', 'Fine, a short one.']) {
+    await page.getByRole('textbox', { name: /^Your/ }).fill(text);
+    await page.getByRole('button', { name: 'Send' }).click();
+  }
+  await page.getByText('You lost').waitFor({ timeout: 10_000 });
+  await page.screenshot({ path: `${dir}/verdict.png`, fullPage: true });
 });

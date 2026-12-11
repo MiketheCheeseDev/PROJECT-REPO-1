@@ -4,15 +4,16 @@
 
 <script lang="ts">
   import DebateScreen from './components/DebateScreen.svelte';
+  import HistoryScreen from './components/HistoryScreen.svelte';
   import HomeScreen from './components/HomeScreen.svelte';
   import KeySetupScreen from './components/KeySetupScreen.svelte';
   import OutcomeScreen from './components/OutcomeScreen.svelte';
-  import Screen from './components/Screen.svelte';
   import SettingsScreen from './components/SettingsScreen.svelte';
   import SideScreen from './components/SideScreen.svelte';
+  import VerdictScreen from './components/VerdictScreen.svelte';
   import type { Debate, Question, Side } from './lib/debate/types';
   import { lastUnresolved, setOutcome } from './lib/history.svelte';
-  import { session, startDebate } from './lib/session.svelte';
+  import { finishDebate, session, startDebate } from './lib/session.svelte';
   import { settings } from './lib/settings.svelte';
 
   function startView(): View {
@@ -56,8 +57,10 @@
   <SideScreen question={picked} onPick={choose} onBack={go('home')} />
 {:else if view === 'debate' && session.debate}
   <DebateScreen debate={session.debate} onBack={go('home')} onSettings={go('settings')} />
+{:else if view === 'verdict' && session.debate?.phase === 'done'}
+  <VerdictScreen debate={session.debate} onDone={() => (finishDebate(), (view = 'home'))} />
+{:else if view === 'history'}
+  <HistoryScreen onBack={go('home')} />
 {:else}
-  <Screen title={session.debate?.question.text ?? 'Verdict'} onBack={go('home')}>
-    <p class="muted">Coming soon.</p>
-  </Screen>
+  <HomeScreen onPick={pick} onContinue={go('debate')} onHistory={go('history')} onSettings={go('settings')} />
 {/if}
