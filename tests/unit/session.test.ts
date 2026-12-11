@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GeminiError, type GeminiErrorKind } from '../../src/lib/gemini';
 import { history, initHistory } from '../../src/lib/history.svelte';
 import { newDebate, type Ask } from '../../src/lib/debate/run';
-import { finishDebate, initSession, retry, session, startDebate, submitUser } from '../../src/lib/session.svelte';
+import { finishDebate, initSession, retry, saveDraft, session, startDebate, submitUser } from '../../src/lib/session.svelte';
 import { GYM } from '../../src/lib/settings.svelte';
 import { NOW, scriptedAsk } from './support/debate';
 import { memoryStorage } from './support/storage';
@@ -47,6 +47,39 @@ describe('session', () => {
     await retry();
     expect(session.status).toEqual({ kind: 'idle' });
     expect(session.debate?.phase).toBe('answers');
+  });
+
+  it('a debate started while an earlier call is still out runs on instead of freezing', async () => {
+    const fake = scriptedAsk();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let calls = 0;
+    const ask: Ask = async (p, validate) => {
+      calls++;
+      if (calls === 1) await gate;
+      return fake.ask(p, validate);
+    };
+    await initSession({ storage: store, ask, now: () => NOW });
+    const first = startDebate(GYM, 'yes');
+    const second = startDebate(GYM, 'no');
+    release();
+    await Promise.all([first, second]);
+    expect(session.debate?.side).toBe('no');
+    expect(session.debate?.phase).toBe('answers');
+    expect(session.status).toEqual({ kind: 'idle' });
+  });
+
+  it('keeps text typed but not sent across a reload, and clears it once sent', async () => {
+    const fake = scriptedAsk();
+    await initSession({ storage: store, ask: fake.ask, now: () => NOW });
+    await startDebate(GYM, 'no');
+    saveDraft('Badly, 5 ho');
+    expect(current(store).draft).toBe('Badly, 5 ho');
+    await initSession({ storage: store, ask: fake.ask, now: () => NOW });
+    expect(session.debate?.draft).toBe('Badly, 5 ho');
+    await submitUser('Badly, 5 hours.');
+    expect(session.debate?.draft ?? '').toBe('');
+    expect(current(store).draft ?? '').toBe('');
   });
 
   it('retries a bad answer once by itself', async () => {

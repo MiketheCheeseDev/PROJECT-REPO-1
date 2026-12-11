@@ -36,7 +36,11 @@ function persist(): void {
   else removeKey(CURRENT_KEY, storage);
 }
 
-/** One agent step, with one automatic retry for a rate limit (after a countdown) or a bad answer. */
+/**
+ * One agent step, with one automatic retry for a rate limit (after a countdown) or a bad answer.
+ * Returns false to stop the run. If the debate was replaced or cleared meanwhile, it returns true
+ * so the run carries on with whatever debate is current now.
+ */
 async function step(): Promise<boolean> {
   let retried = false;
   for (;;) {
@@ -46,13 +50,14 @@ async function step(): Promise<boolean> {
     try {
       const ctx = { question: d.question, side: d.side, now: now(), history: summaries(d.question.text) };
       const next = await runAgentStep(d, ctx, ask);
-      if (session.debate?.id !== d.id) return false;
+      if (session.debate?.id !== d.id) return true;
       session.debate = next;
       persist();
       return true;
     } catch (err) {
       const kind: GeminiErrorKind = err instanceof GeminiError ? err.kind : 'bad_response';
       if (!(err instanceof GeminiError)) console.error(err);
+      if (session.debate?.id !== d.id) return true;
       if (retried || (kind !== 'rate_limit' && kind !== 'bad_response')) {
         session.status = { kind: 'error', error: kind };
         return false;
@@ -62,6 +67,7 @@ async function step(): Promise<boolean> {
         for (let s = err.retryAfterSec ?? 20; s > 0; s--) {
           session.status = { kind: 'cooldown', secondsLeft: s };
           await sleep(1000);
+          if (session.debate?.id !== d.id) return true;
         }
       }
     }
@@ -107,9 +113,16 @@ export function startDebate(question: Question, side: Side): Promise<void> {
 /** The user's answers or argument for the current round. Throws RangeError out of turn or for an invalid text. */
 export function submitUser(text: string): Promise<void> {
   if (!session.debate) throw new RangeError('No debate');
-  session.debate = addUserMessage(session.debate, text);
+  session.debate = { ...addUserMessage(session.debate, text), draft: '' };
   persist();
   return drive();
+}
+
+/** Keeps what the person has typed but not sent, so closing the app does not lose it. */
+export function saveDraft(text: string): void {
+  if (!session.debate) return;
+  session.debate.draft = text;
+  persist();
 }
 
 export function retry(): Promise<void> {

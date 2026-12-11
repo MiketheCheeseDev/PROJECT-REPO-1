@@ -84,6 +84,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Paragraphs are spaced by the stack or row they sit in, not by the browser's default margins. */
+p {
+  margin: 0;
+}
+
 button,
 input,
 select,

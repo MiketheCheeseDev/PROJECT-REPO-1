@@ -82,3 +82,11 @@ test('back to home keeps the debate to continue', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('Round 1 of 3')).toBeVisible();
 });
+
+test('text typed but not sent survives a reload', async ({ page }) => {
+  await mockGemini(page, debateAnswers(ids));
+  await begin(page);
+  await page.getByRole('textbox', { name: 'Your answers' }).fill('Badly, 5 ho');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Your answers' })).toHaveValue('Badly, 5 ho');
+});

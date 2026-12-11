@@ -6,8 +6,7 @@
 </script>
 
 <li class="bubble {speaker}" in:fade={{ duration: dur(200) }}>
-  <span class="visually-hidden">{speaker === 'user' ? 'You:' : 'Agent:'}</span>
-  {text}
+  <span class="visually-hidden">{speaker === 'user' ? 'You: ' : 'Agent: '}</span>{text}
 </li>
 
 <style>

@@ -55,6 +55,8 @@ export interface Debate {
   votes?: Vote[];
   verdict?: Verdict;
   outcome?: Outcome;
+  /** What the person has typed for their current turn but not sent yet. */
+  draft?: string;
 }
 
 export interface HistorySummary {

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
+import Bubble from '../../src/components/Bubble.svelte';
+import Composer from '../../src/components/Composer.svelte';
 import ErrorNotice from '../../src/components/ErrorNotice.svelte';
 import Screen from '../../src/components/Screen.svelte';
 import Thinking from '../../src/components/Thinking.svelte';
@@ -49,5 +51,26 @@ describe('ErrorNotice', () => {
   it('shows nothing while all is well', () => {
     const { container } = render(ErrorNotice, { status: { kind: 'idle' }, onRetry: noop, onSettings: noop });
     expect(container.textContent?.trim()).toBe('');
+  });
+});
+
+describe('Bubble', () => {
+  it('shows the text without a leading space and names the speaker for screen readers', () => {
+    const { container } = render(Bubble, { speaker: 'user', text: 'Hi' });
+    const li = container.querySelector('li')!;
+    const visible = [...li.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('');
+    expect(visible).toBe('Hi');
+    expect(li.textContent).toBe('You: Hi');
+  });
+});
+
+describe('Composer', () => {
+  it('starts from the saved draft and reports what is typed', async () => {
+    const typed: string[] = [];
+    render(Composer, { label: 'Your argument', onSend: noop, disabled: false, draft: 'I am ti', onDraft: (t: string) => typed.push(t) });
+    const box = screen.getByRole('textbox', { name: 'Your argument' }) as HTMLTextAreaElement;
+    expect(box.value).toBe('I am ti');
+    await fireEvent.input(box, { target: { value: 'I am tired' } });
+    expect(typed).toEqual(['I am tired']);
   });
 });

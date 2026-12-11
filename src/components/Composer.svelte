@@ -1,8 +1,16 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { MAX_CHARS } from '../lib/debate/limit';
 
-  let { label, onSend, disabled }: { label: string; onSend: (text: string) => void; disabled: boolean } = $props();
-  let text = $state('');
+  let {
+    label,
+    onSend,
+    disabled,
+    draft = '',
+    onDraft,
+  }: { label: string; onSend: (text: string) => void; disabled: boolean; draft?: string; onDraft?: (text: string) => void } =
+    $props();
+  let text = $state(untrack(() => draft));
 
   function send(event: SubmitEvent) {
     event.preventDefault();
@@ -15,7 +23,7 @@
 <form class="composer" onsubmit={send}>
   <label class="field">
     <span>{label}</span>
-    <textarea rows="3" maxlength={MAX_CHARS} bind:value={text}></textarea>
+    <textarea rows="3" maxlength={MAX_CHARS} bind:value={text} oninput={() => onDraft?.(text)}></textarea>
   </label>
   <div class="bar">
     <span class="count muted" aria-live="polite">{text.length}/{MAX_CHARS}</span>

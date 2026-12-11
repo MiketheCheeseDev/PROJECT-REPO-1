@@ -8,7 +8,7 @@
   import { label } from '../lib/debate/prompts';
   import type { Debate, Stance } from '../lib/debate/types';
   import { dur } from '../lib/motion';
-  import { retry, session, submitUser } from '../lib/session.svelte';
+  import { retry, saveDraft, session, submitUser } from '../lib/session.svelte';
 
   let { debate, onBack, onSettings }: { debate: Debate; onBack: () => void; onSettings: () => void } = $props();
 
@@ -62,7 +62,13 @@
     <ErrorNotice status={session.status} onRetry={() => void retry()} {onSettings} />
     {#if debate.phase !== 'judging' && debate.phase !== 'done'}
       <p class="round">{round ? `Round ${round} of 3` : 'Before the debate'}</p>
-      <Composer label={composerLabel} onSend={send} disabled={!yourTurn || session.status.kind !== 'idle'} />
+      <Composer
+        label={composerLabel}
+        onSend={send}
+        disabled={!yourTurn || session.status.kind !== 'idle'}
+        draft={debate.draft}
+        onDraft={saveDraft}
+      />
     {/if}
   </div>
 </Screen>
