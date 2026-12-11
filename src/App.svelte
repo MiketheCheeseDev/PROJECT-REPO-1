@@ -5,10 +5,13 @@
 <script lang="ts">
   import HomeScreen from './components/HomeScreen.svelte';
   import KeySetupScreen from './components/KeySetupScreen.svelte';
+  import OutcomeScreen from './components/OutcomeScreen.svelte';
   import Screen from './components/Screen.svelte';
   import SettingsScreen from './components/SettingsScreen.svelte';
-  import type { Question } from './lib/debate/types';
-  import { session } from './lib/session.svelte';
+  import SideScreen from './components/SideScreen.svelte';
+  import type { Debate, Question, Side } from './lib/debate/types';
+  import { lastUnresolved, setOutcome } from './lib/history.svelte';
+  import { session, startDebate } from './lib/session.svelte';
   import { settings } from './lib/settings.svelte';
 
   function startView(): View {
@@ -19,8 +22,21 @@
 
   let view: View = $state(startView());
   let picked: Question | null = $state(null);
+  let open: Debate | null = $state(null);
 
   const go = (next: View) => () => (view = next);
+
+  function pick(q: Question) {
+    picked = q;
+    open = lastUnresolved(q.text);
+    view = open ? 'outcome' : 'side';
+  }
+
+  function choose(side: Side) {
+    if (!picked) return;
+    void startDebate(picked, side);
+    view = 'debate';
+  }
 </script>
 
 {#if view === 'setup'}
@@ -28,9 +44,13 @@
 {:else if view === 'settings'}
   <SettingsScreen onBack={go('home')} onKeyRemoved={go('setup')} />
 {:else if view === 'home'}
-  <HomeScreen onPick={(q) => ((picked = q), (view = 'side'))} onHistory={go('history')} onSettings={go('settings')} />
+  <HomeScreen onPick={pick} onContinue={go('debate')} onHistory={go('history')} onSettings={go('settings')} />
+{:else if view === 'outcome' && open}
+  <OutcomeScreen debate={open} onBack={go('home')} onAnswer={(o) => (setOutcome(open!.id, o), (view = 'side'))} />
+{:else if view === 'side' && picked}
+  <SideScreen question={picked} onPick={choose} onBack={go('home')} />
 {:else}
-  <Screen title={picked?.text ?? 'Verdict'} onBack={go('home')}>
+  <Screen title={session.debate?.question.text ?? 'Verdict'} onBack={go('home')}>
     <p class="muted">Coming soon.</p>
   </Screen>
 {/if}

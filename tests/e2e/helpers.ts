@@ -52,3 +52,30 @@ export async function withKey(page: Page, extra: Record<string, unknown> = {}) {
     }
   }, { version: 1, apiKey: 'test-key', ...extra });
 }
+
+export const GYM = { text: 'Gym today?', yesLabel: 'GO', noLabel: 'SKIP', outcomeQuestion: 'Did you go?' };
+
+/** A finished debate as the app stores it in history. */
+export function finishedDebate(over: Record<string, unknown> = {}) {
+  return {
+    id: 'old-1',
+    startedAt: '2026-12-10T16:00:00.000Z',
+    question: GYM,
+    side: 'no',
+    humanSpeaker: 'A',
+    agentQuestions: [],
+    facts: '',
+    turns: [],
+    phase: 'done',
+    votes: [],
+    verdict: { decision: 'yes', yes: 7, no: 4, userWon: false },
+    ...over,
+  };
+}
+
+/** Puts entries into the stored history before the app starts (only once per test). */
+export async function withHistory(page: Page, entries: unknown[]) {
+  await page.addInitScript((list) => {
+    if (!localStorage.getItem('verdict.history')) localStorage.setItem('verdict.history', JSON.stringify({ entries: list }));
+  }, entries);
+}
