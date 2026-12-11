@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import ErrorNotice from '../../src/components/ErrorNotice.svelte';
+import Screen from '../../src/components/Screen.svelte';
+import Thinking from '../../src/components/Thinking.svelte';
+
+const body = createRawSnippet(() => ({ render: () => '<p>content</p>' }));
+const noop = () => {};
+
+afterEach(cleanup);
+
+describe('Screen', () => {
+  it('renders one h1 with the title and no back button by default', () => {
+    render(Screen, { title: 'Verdict', children: body });
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Verdict']);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(screen.getByRole('main')).toBeTruthy();
+  });
+
+  it('shows a back button when it can go back', () => {
+    render(Screen, { title: 'History', onBack: noop, children: body });
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+  });
+});
+
+describe('Thinking', () => {
+  it('announces that the agent is thinking', () => {
+    render(Thinking);
+    expect(screen.getByRole('status').textContent).toContain('Thinking…');
+  });
+});
+
+describe('ErrorNotice', () => {
+  it('counts down without a retry button', () => {
+    render(ErrorNotice, { status: { kind: 'cooldown', secondsLeft: 3 }, onRetry: noop, onSettings: noop });
+    expect(screen.getByRole('status').textContent).toContain('Waiting for Gemini… 3 s');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('offers retry and settings for a refused key', () => {
+    render(ErrorNotice, { status: { kind: 'error', error: 'bad_key' }, onRetry: noop, onSettings: noop });
+    expect(screen.getByRole('alert').textContent).toContain('API key');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
+  });
+
+  it('shows nothing while all is well', () => {
+    const { container } = render(ErrorNotice, { status: { kind: 'idle' }, onRetry: noop, onSettings: noop });
+    expect(container.textContent?.trim()).toBe('');
+  });
+});
