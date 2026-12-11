@@ -91,6 +91,14 @@ describe('session', () => {
     expect(session.debate?.phase).toBe('answers');
   });
 
+  it('does not wait or retry when the daily quota is used up', async () => {
+    const f = failing('quota', 1);
+    await initSession({ storage: store, ask: f.ask, now: () => NOW });
+    await startDebate(GYM, 'no');
+    expect(f.calls()).toBe(1);
+    expect(session.status).toEqual({ kind: 'error', error: 'quota' });
+  });
+
   it('does not retry a bad key', async () => {
     const f = failing('bad_key', 1);
     await initSession({ storage: store, ask: f.ask, now: () => NOW });

@@ -53,6 +53,12 @@ describe('ErrorNotice', () => {
     expect(screen.getByRole('alert').textContent).toContain('Gemini is busy right now. Try again in a moment.');
   });
 
+  it('says the daily quota is used up and offers settings', () => {
+    render(ErrorNotice, { status: { kind: 'error', error: 'quota' }, onRetry: noop, onSettings: noop });
+    expect(screen.getByRole('alert').textContent).toContain('free daily limit');
+    expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
+  });
+
   it('shows nothing while all is well', () => {
     const { container } = render(ErrorNotice, { status: { kind: 'idle' }, onRetry: noop, onSettings: noop });
     expect(container.textContent?.trim()).toBe('');
