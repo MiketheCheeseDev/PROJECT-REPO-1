@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import DebateScreen from './components/DebateScreen.svelte';
   import HomeScreen from './components/HomeScreen.svelte';
   import KeySetupScreen from './components/KeySetupScreen.svelte';
   import OutcomeScreen from './components/OutcomeScreen.svelte';
@@ -23,6 +24,10 @@
   let view: View = $state(startView());
   let picked: Question | null = $state(null);
   let open: Debate | null = $state(null);
+
+  $effect(() => {
+    if (view === 'debate' && session.debate?.phase === 'done') view = 'verdict';
+  });
 
   const go = (next: View) => () => (view = next);
 
@@ -49,6 +54,8 @@
   <OutcomeScreen debate={open} onBack={go('home')} onAnswer={(o) => (setOutcome(open!.id, o), (view = 'side'))} />
 {:else if view === 'side' && picked}
   <SideScreen question={picked} onPick={choose} onBack={go('home')} />
+{:else if view === 'debate' && session.debate}
+  <DebateScreen debate={session.debate} onBack={go('home')} onSettings={go('settings')} />
 {:else}
   <Screen title={session.debate?.question.text ?? 'Verdict'} onBack={go('home')}>
     <p class="muted">Coming soon.</p>

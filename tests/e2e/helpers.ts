@@ -79,3 +79,16 @@ export async function withHistory(page: Page, entries: unknown[]) {
     if (!localStorage.getItem('verdict.history')) localStorage.setItem('verdict.history', JSON.stringify({ entries: list }));
   }, entries);
 }
+
+/** Gemini answers for one whole debate: 2 questions, a mixed stance, replies, and 7 GO : 4 SKIP. */
+export function debateAnswers(judgeIds: string[]): Partial<Record<Task, Handler>> {
+  return {
+    questions: () => ({ questions: ['How did you sleep?', 'Anything sore?'] }),
+    stance: () => ({ stance: 'mixed', reason: 'Rest is fine, but you skipped Tuesday too.' }),
+    reply: ({ count }) => ({ text: `Agent reply ${count}.` }),
+    opening: () => ({ text: 'Last point: a short session still counts.' }),
+    judges: () => ({
+      votes: judgeIds.map((judgeId, i) => ({ judgeId, vote: i < 7 ? 'yes' : 'no', reason: `Reason of judge ${i + 1}` })),
+    }),
+  };
+}
