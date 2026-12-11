@@ -1,6 +1,6 @@
 # Verdict: argue a daily decision in front of a crowd of AI judges
 
-Working title "Verdict". Status: draft, waiting for the user's approval. Date: 2026-12-11.
+Working title "Verdict". Status: approved by the user. Hosting still open. Date: 2026-12-11.
 
 ## Intent
 
