@@ -1,7 +1,10 @@
 import type { Prompt } from './debate/prompts';
 
-/** rate_limit: Gemini is busy (a 429 rate limit, or a 5xx such as 503 "high demand"); the app waits and retries. */
-export type GeminiErrorKind = 'rate_limit' | 'bad_key' | 'network' | 'bad_response';
+/**
+ * rate_limit: Gemini is busy (a 429 rate limit, or a 5xx such as 503 "high demand"); the app waits and retries.
+ * quota: the free daily limit for this model is used up; waiting minutes does not help.
+ */
+export type GeminiErrorKind = 'rate_limit' | 'quota' | 'bad_key' | 'network' | 'bad_response';
 
 export class GeminiError extends Error {
   override name = 'GeminiError';
@@ -23,6 +26,8 @@ export interface GeminiConfig {
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_RETRY_SEC = 20;
+/** A rate limit that asks for a longer wait than this is a used-up quota, not a busy minute. */
+const MAX_WAIT_SEC = 300;
 
 function retryDelaySec(body: string): number {
   const match = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body);
@@ -30,7 +35,11 @@ function retryDelaySec(body: string): number {
 }
 
 function errorFor(status: number, body: string): GeminiError {
-  if (status === 429) return new GeminiError('rate_limit', 'Rate limit reached', retryDelaySec(body));
+  if (status === 429) {
+    const wait = retryDelaySec(body);
+    if (/PerDay/.test(body) || wait > MAX_WAIT_SEC) return new GeminiError('quota', 'Daily quota used up', wait);
+    return new GeminiError('rate_limit', 'Rate limit reached', wait);
+  }
   if (status === 401 || status === 403 || body.includes('API_KEY_INVALID')) {
     return new GeminiError('bad_key', `The API key was refused (HTTP ${status})`);
   }

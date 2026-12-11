@@ -52,6 +52,20 @@ describe('generateJson', () => {
     expect(err.retryAfterSec).toBe(20);
   });
 
+  it('treats a used-up daily quota as its own error, not a 20-hour wait', async () => {
+    const daily = {
+      error: {
+        code: 429,
+        message: 'You exceeded your current quota.',
+        details: [
+          { '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] },
+          { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '72720s' },
+        ],
+      },
+    };
+    expect((await failure(respond(429, daily) as unknown as typeof fetch)).kind).toBe('quota');
+  });
+
   it('recognises a bad key', async () => {
     const invalid = { error: { code: 400, details: [{ reason: 'API_KEY_INVALID' }] } };
     expect((await failure(respond(400, invalid) as unknown as typeof fetch)).kind).toBe('bad_key');
